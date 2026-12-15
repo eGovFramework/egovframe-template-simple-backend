@@ -139,8 +139,12 @@ mvn spring-boot:run
 초기 포트번호는 8080이며, `/src/main/resources/application.properties` 파일의 `server.port` 항목에서 변경할 수 있습니다.  
 
 #### Swagger API 문서 확인 및 테스트 방법
-- Swagger 3.x: `http://localhost:포트번호/swagger-ui/index.html`에서 API 엔드포인트를 확인할 수 있습니다.
-- Swagger 2.x(참고): `http://localhost:포트번호/swagger-ui.html`에서 API 엔드포인트를 확인할 수 있었습니다.
+- Swagger 는 **관리자(`ROLE_ADMIN`)로 로그인한 경우에만** 제공됩니다. API 목록이 외부에 노출되지 않도록 하기 위한 조치입니다.
+  1. React 앱(`localhost:3000`)에서 관리자 계정(`admin` / `Admin@1234`)으로 로그인합니다.
+  2. 같은 브라우저에서 `http://localhost:포트번호/swagger-ui/index.html` 을 엽니다.
+- 로그인하지 않고 접속하면 프론트엔드 로그인 화면으로 이동합니다. 이동할 주소는 `application.properties` 의 `Globals.Swagger.LoginUrl` 로 지정합니다(기본값 `http://localhost:3000/login`). 로그인 후에는 Swagger 주소를 다시 열어야 합니다.
+- 일반 사용자 계정으로 로그인한 상태에서는 403 응답이 반환됩니다.
+- 접근 규칙은 `SecurityConfig.java` 의 `filterChain()` 과 `SwaggerAccessSupport.java` 를 참고합니다.
 - API 인증 정보:
   - 게시판·메인 등 일반 조회성 GET 요청(예: `/mainPage`, `/board/**`, `/schedule/**`)은 JWT 토큰 인증 없이 사용 가능합니다.
   - 관리(`/admin/**`, `/members/**`) 및 회원(`/mypage/**`)·게시판 관리(`/inform/**`) 경로는 GET 포함 전체 메서드에 대해 JWT 토큰 인증이 필요합니다.
@@ -150,11 +154,11 @@ mvn spring-boot:run
 
 #### JWT 토큰 인증 방법
 
-1. 다음 중 한 방법으로 로그인합니다.
-   - **React 앱(`localhost:3000`)에서 로그인** — 관리자: `admin` / `Admin@1234`, 일반사용자: `user` / `User@1234`
-   - **Swagger 에서 직접 로그인** — `/auth/login-jwt` 의 [Try it out] → `password` 필드에 1차 해싱된 값을 입력합니다. 해싱 방식은 프론트엔드 프로젝트의 `src/utils/passwordHash.js` 를 참고합니다.
-2. 로그인 성공 후 같은 브라우저로 Swagger UI 를 열면 자물쇠 표시가 있는 보호 엔드포인트도 별도 [Authorize] 절차 없이 호출할 수 있습니다.
-3. 외부 도구(Postman, curl 등)에서 호출하려면 DevTools → Application → Cookies 의 `ACCESS_TOKEN` Value 를 복사해 `Authorization` 헤더로 첨부합니다 (Swagger 상단 [Authorize] Value 에도 동일하게 사용 가능).
+1. React 앱(`localhost:3000`)에서 로그인합니다. — 관리자: `admin` / `Admin@1234`, 일반사용자: `user` / `User@1234`
+   - Swagger 는 로그인 전에는 열리지 않으므로 Swagger 에서 `/auth/login-jwt` 로 직접 로그인할 수 없습니다.
+   - 관리자로 Swagger 에 들어온 뒤에는 `/auth/login-jwt` 를 [Try it out] 으로 실행할 수 있습니다(`password` 는 1차 해싱된 값). 실행하면 쿠키가 그 계정의 것으로 교체되므로, 일반 사용자로 실행한 뒤 Swagger 화면을 새로고침하면 403 이 됩니다.
+2. 관리자로 로그인한 뒤 같은 브라우저로 Swagger UI 를 열면 자물쇠 표시가 있는 보호 엔드포인트도 별도 [Authorize] 절차 없이 호출할 수 있습니다.
+3. 외부 도구(Postman, curl 등)에서 호출하려면 DevTools → Application → Cookies 의 `ACCESS_TOKEN` Value 를 복사해 `Authorization` 헤더로 첨부합니다. 서버는 쿠키의 토큰을 먼저 확인하므로, 관리자 쿠키가 있는 Swagger 화면에서는 [Authorize] 에 다른 토큰을 넣어도 쿠키가 우선합니다.
 
 ---
 

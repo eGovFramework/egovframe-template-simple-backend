@@ -40,6 +40,7 @@ import jakarta.servlet.MultipartConfigElement;
  * -----------------------------------------------------------
  * 2023/06/10 crlee 최초 생성
  * 2026/05/13 보안취약점 대응
+ * 2026/12/15 보안권고 대응 — Swagger 를 인증 예외에서 제외하고 관리자(ROLE_ADMIN) 전용으로 전환
  */
 @Configuration
 @EnableWebSecurity
@@ -76,14 +77,6 @@ public class SecurityConfig {
             "/static/**",
             "/favicon.ico",
             "/index.html",
-
-            /* swagger */
-            "/v3/api-docs/**",
-            "/swagger-resources",
-            "/swagger-resources/**",
-            "/swagger-ui.html",
-            "/swagger-ui/**",
-            "/webjars/**", // Swagger UI 정적 리소스
 
             /* actuator 헬스 프로브 — k8s readiness/liveness 및 Docker HEALTHCHECK 전용 */
             "/actuator/health",
@@ -151,7 +144,8 @@ public class SecurityConfig {
     }
 
     @Bean
-    protected SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
+    protected SecurityFilterChain filterChain(HttpSecurity http,
+            JwtAuthenticationEntryPoint jwtAuthenticationEntryPoint) throws Exception {
 
         return http
                 .csrf(AbstractHttpConfigurer::disable)
@@ -170,6 +164,9 @@ public class SecurityConfig {
                         .requestMatchers("/bbsMaster/**").hasRole("ADMIN")
                         .requestMatchers("/bbsUseInf/**").hasRole("ADMIN")
                         .requestMatchers("/notUsedBbsMaster").hasRole("ADMIN")
+                        // 2026/12/15 보안권고 대응 — Swagger 는 관리자로 로그인한 경우에만 제공
+                        // (미로그인은 JwtAuthenticationEntryPoint 가 프론트엔드 로그인 화면으로 보낸다)
+                        .requestMatchers(SwaggerAccessSupport.SWAGGER_PATHS).hasRole("ADMIN")
                         .requestMatchers(AUTH_WHITELIST).permitAll()
                         .requestMatchers(HttpMethod.GET, AUTH_GET_WHITELIST).permitAll()
                         .anyRequest().authenticated())
@@ -183,7 +180,7 @@ public class SecurityConfig {
                 .addFilterBefore(authenticationTokenFilterBean(), UsernamePasswordAuthenticationFilter.class)
                 .addFilterBefore(multipartFilter(), CsrfFilter.class)
                 .exceptionHandling(exceptionHandling -> exceptionHandling
-                        .authenticationEntryPoint(new JwtAuthenticationEntryPoint()))
+                        .authenticationEntryPoint(jwtAuthenticationEntryPoint))
                 .build();
     }
 

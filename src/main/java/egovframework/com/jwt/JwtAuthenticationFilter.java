@@ -11,6 +11,7 @@ import org.springframework.security.web.authentication.WebAuthenticationDetailsS
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import egovframework.com.cmm.LoginVO;
+import egovframework.com.security.SwaggerAccessSupport;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.Cookie;
@@ -27,11 +28,15 @@ import jakarta.servlet.http.HttpServletResponse;
  * -----------------------------------------------------------
  * 2023/06/11        crlee       최초 생성
  * 2026/05/13        PHJ         보안취약점 대응
+ * 2026/12/15        보안권고 대응 — Swagger 경로는 만료·위조 토큰일 때 로그인 화면으로 이동
  */
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     @Autowired
     private EgovJwtTokenUtil jwtTokenUtil;
+
+    @Autowired
+    private SwaggerAccessSupport swaggerAccessSupport;
     public static final String HEADER_STRING = "Authorization";
 
     private static final String ACCESS_TOKEN_COOKIE = "ACCESS_TOKEN";
@@ -75,6 +80,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         } catch (InvalidJwtException e) {
             // 토큰은 존재하지만 위조·만료 — 즉시 401 응답 (silent fall-through 차단)
             SecurityContextHolder.clearContext();
+            // Swagger 경로는 만료된 쿠키가 남아 있어도 미로그인과 같이 로그인 화면으로 보낸다.
+            if (swaggerAccessSupport.isSwaggerRequest(req)) {
+                swaggerAccessSupport.redirectToLogin(res);
+                return;
+            }
             res.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
             res.setContentType("application/json");
             res.setCharacterEncoding("UTF-8");
