@@ -3,7 +3,6 @@ package egovframework.com.jwt;
 import java.io.IOException;
 import java.util.Arrays;
 
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -32,11 +31,15 @@ import jakarta.servlet.http.HttpServletResponse;
  */
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
-    @Autowired
-    private EgovJwtTokenUtil jwtTokenUtil;
+    private final EgovJwtTokenUtil jwtTokenUtil;
 
-    @Autowired
-    private SwaggerAccessSupport swaggerAccessSupport;
+    private final SwaggerAccessSupport swaggerAccessSupport;
+
+    public JwtAuthenticationFilter(EgovJwtTokenUtil jwtTokenUtil, SwaggerAccessSupport swaggerAccessSupport) {
+        this.jwtTokenUtil = jwtTokenUtil;
+        this.swaggerAccessSupport = swaggerAccessSupport;
+    }
+
     public static final String HEADER_STRING = "Authorization";
 
     private static final String ACCESS_TOKEN_COOKIE = "ACCESS_TOKEN";
