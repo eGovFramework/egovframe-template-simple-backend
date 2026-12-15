@@ -26,6 +26,7 @@ import org.springframework.web.filter.CharacterEncodingFilter;
 import org.springframework.web.multipart.support.MultipartFilter;
 
 import egovframework.com.cmm.filter.HTMLTagFilter;
+import egovframework.com.jwt.EgovJwtTokenUtil;
 import egovframework.com.jwt.JwtAuthenticationEntryPoint;
 import egovframework.com.jwt.JwtAuthenticationFilter;
 import javax.servlet.MultipartConfigElement;
@@ -91,8 +92,9 @@ public class SecurityConfig {
     private String allowedOrigins;
 
     @Bean
-    JwtAuthenticationFilter authenticationTokenFilterBean() throws Exception {
-        return new JwtAuthenticationFilter();
+    JwtAuthenticationFilter authenticationTokenFilterBean(
+            EgovJwtTokenUtil jwtTokenUtil, SwaggerAccessSupport swaggerAccessSupport) {
+        return new JwtAuthenticationFilter(jwtTokenUtil, swaggerAccessSupport);
     }
 
     @Bean
@@ -146,7 +148,8 @@ public class SecurityConfig {
 
     @Bean
     protected SecurityFilterChain filterChain(HttpSecurity http,
-            JwtAuthenticationEntryPoint jwtAuthenticationEntryPoint) throws Exception {
+            JwtAuthenticationEntryPoint jwtAuthenticationEntryPoint,
+            JwtAuthenticationFilter jwtAuthenticationFilter) throws Exception {
 
         return http
                 .csrf(AbstractHttpConfigurer::disable)
@@ -178,7 +181,7 @@ public class SecurityConfig {
                 .requestCache(requestCache -> requestCache.disable())
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .addFilterBefore(characterEncodingFilter(), DisableEncodeUrlFilter.class)
-                .addFilterBefore(authenticationTokenFilterBean(), UsernamePasswordAuthenticationFilter.class)
+                .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
                 .addFilterBefore(multipartFilter(), CsrfFilter.class)
                 .exceptionHandling(exceptionHandling -> exceptionHandling
                         .authenticationEntryPoint(jwtAuthenticationEntryPoint))
