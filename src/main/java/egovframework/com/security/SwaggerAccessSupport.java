@@ -32,6 +32,8 @@ public class SwaggerAccessSupport {
     /** Swagger UI 와 API 문서 경로. 접근 규칙과 경로 판별이 같은 목록을 쓴다. */
     public static final String[] SWAGGER_PATHS = {
             "/v3/api-docs/**",
+            "/v3/api-docs.yaml",
+            "/v3/api-docs.yaml/**",
             "/swagger-resources",
             "/swagger-resources/**",
             "/swagger-ui.html",

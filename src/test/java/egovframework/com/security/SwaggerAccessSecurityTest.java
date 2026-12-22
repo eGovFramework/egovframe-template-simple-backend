@@ -75,6 +75,7 @@ class SwaggerAccessSecurityTest {
             "/swagger-ui.html",
             "/swagger-ui/index.html",
             "/v3/api-docs",
+            "/v3/api-docs.yaml",
             "/v3/api-docs/swagger-config",
             "/swagger-resources",
             "/webjars/swagger-ui/index.html",
@@ -87,7 +88,7 @@ class SwaggerAccessSecurityTest {
 
     @DisplayName("일반 사용자는 Swagger 경로에 접근할 수 없다(403)")
     @ParameterizedTest(name = "{0}")
-    @ValueSource(strings = {"/swagger-ui/index.html", "/v3/api-docs"})
+    @ValueSource(strings = {"/swagger-ui/index.html", "/v3/api-docs", "/v3/api-docs.yaml"})
     void userIsForbidden(String path) throws Exception {
         mockMvc.perform(get(path).cookie(tokenCookie("user", "ROLE_USER")))
                 .andExpect(status().isForbidden());
