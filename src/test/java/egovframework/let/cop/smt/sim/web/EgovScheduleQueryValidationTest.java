@@ -22,6 +22,7 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.TestComponent;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
@@ -128,6 +129,13 @@ class EgovScheduleQueryValidationTest {
 	}
 
 	@Test
+	void monthlyQueryKeepsYearPaddingAndDoesNotRequireDay() throws Exception {
+		mvc.perform(get("/schedule/month").param("year", "0999").param("month", "0"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.result.prevRequest.searchMonth").value("099901"));
+	}
+
+	@Test
 	void globalNumberFormatHandlerDoesNotExposeTraceInDev() throws Exception {
 		assertDevProfile();
 		mvc.perform(get("/test/number-format").param("trace", "true"))
@@ -150,6 +158,7 @@ class EgovScheduleQueryValidationTest {
 		assertEquals("always", environment.getProperty("server.error.include-stacktrace"));
 	}
 
+	@TestComponent
 	@Configuration(proxyBeanMethods = false)
 	@EnableWebMvc
 	static class MvcConfiguration {
@@ -182,6 +191,7 @@ class EgovScheduleQueryValidationTest {
 		}
 	}
 
+	@TestComponent
 	@RestController
 	static class FailureController {
 		@GetMapping("/test/number-format")
