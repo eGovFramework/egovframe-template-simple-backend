@@ -1,8 +1,9 @@
 package egovframework.com.security;
 
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.util.List;
 import java.util.stream.Stream;
@@ -10,35 +11,37 @@ import java.util.stream.Stream;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestComponent;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpMethod;
-import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.ResultActions;
-import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.mock.web.MockFilterChain;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
 
 import egovframework.com.cmm.LoginVO;
 import egovframework.com.jwt.EgovJwtTokenUtil;
+import egovframework.com.jwt.JwtAuthenticationEntryPoint;
+import jakarta.servlet.Filter;
+import jakarta.servlet.ServletContext;
 
 /**
  * 운영 SecurityConfig의 필터 체인을 검증하며 컨트롤러의 업무 인가는 검증하지 않는다.
- * MVC와 실제 JWT 필터만 기동하므로 외부 DB나 요청 본문이 필요하지 않다.
- * 허용된 요청의 404 등은 정상이다. 업무 응답의 resultCode와 HTTP 401/403을 혼동하지 않는다.
+ * 요청을 컨트롤러 대신 MockFilterChain에 전달해 허용과 차단을 구분한다.
  */
 @SpringBootTest(classes = SecurityConfigAuthorizationTest.SecurityTestConfiguration.class)
-@AutoConfigureMockMvc
 class SecurityConfigAuthorizationTest {
 
     @Configuration(proxyBeanMethods = false)
     @TestComponent
     @EnableAutoConfiguration(exclude = DataSourceAutoConfiguration.class)
-    @Import({SecurityConfig.class, EgovJwtTokenUtil.class})
+    @Import({SecurityConfig.class, EgovJwtTokenUtil.class, JwtAuthenticationEntryPoint.class, SwaggerAccessSupport.class})
     static class SecurityTestConfiguration {
     }
 
@@ -66,8 +69,7 @@ class SecurityConfigAuthorizationTest {
         }
     }
 
-    // SecurityConfig 160-176행의 순서와 AUTH_*_WHITELIST를 한 표에서 대조한다.
-    // /auth/me(70행)는 컨트롤러가 익명에게 직접 401을 반환하므로 공개 HTTP 상태 검사에서 제외한다.
+    // 필터에서 먼저 적용되는 명시적 역할 규칙과 뒤따르는 공개 경로를 함께 검증한다.
     private static final List<Rule> RULES = List.of(
             adminOnly(HttpMethod.GET, "/admin/authorization-matrix"),
             adminOnly(HttpMethod.GET, "/members"),
@@ -85,13 +87,14 @@ class SecurityConfigAuthorizationTest {
             adminOnly(HttpMethod.GET, "/bbsUseInf/SYSTEM_AUTH_TEST/BBSMSTR_AUTH_TEST"),
             adminOnly(HttpMethod.GET, "/notUsedBbsMaster"),
 
-            // AUTH_WHITELIST 63-94행: 모든 경로 패턴의 대표 요청. 메서드 제한이 없다.
+            // AUTH_WHITELIST: 메서드 제한이 없는 공개 경로.
             publicRoute(HttpMethod.GET, "/"),
             publicRoute(HttpMethod.GET, "/error"),
             publicRoute(HttpMethod.POST, "/login/authorization-matrix"),
             publicRoute(HttpMethod.POST, "/auth/login-jwt"),
             publicRoute(HttpMethod.GET, "/auth/oauth-state"),
             publicRoute(HttpMethod.GET, "/auth/logout"),
+            publicRoute(HttpMethod.GET, "/auth/me"), // 익명 401 응답은 필터가 아닌 컨트롤러의 책임이다.
             publicRoute(HttpMethod.POST, "/etc/member_insert"),
             publicRoute(HttpMethod.GET, "/css/authorization-matrix.css"),
             publicRoute(HttpMethod.GET, "/js/authorization-matrix.js"),
@@ -99,17 +102,11 @@ class SecurityConfigAuthorizationTest {
             publicRoute(HttpMethod.GET, "/static/authorization-matrix.txt"),
             publicRoute(HttpMethod.GET, "/favicon.ico"),
             publicRoute(HttpMethod.GET, "/index.html"),
-            publicRoute(HttpMethod.GET, "/v3/api-docs/authorization-matrix"),
-            publicRoute(HttpMethod.GET, "/swagger-resources"),
-            publicRoute(HttpMethod.GET, "/swagger-resources/authorization-matrix"),
-            publicRoute(HttpMethod.GET, "/swagger-ui.html"),
-            publicRoute(HttpMethod.GET, "/swagger-ui/index.html"),
-            publicRoute(HttpMethod.GET, "/webjars/authorization-matrix.js"),
             publicRoute(HttpMethod.GET, "/actuator/health"),
             publicRoute(HttpMethod.GET, "/actuator/health/readiness"),
             publicRoute(HttpMethod.GET, "/actuator/health/liveness"),
 
-            // AUTH_GET_WHITELIST 50-60행: 9개 패턴 전체. /schedule/month의 ADMIN 규칙이 우선한다.
+            // AUTH_GET_WHITELIST: /schedule/month의 ADMIN 규칙이 /schedule/{schdulId}보다 우선한다.
             publicRoute(HttpMethod.GET, "/mainPage"),
             publicRoute(HttpMethod.GET, "/board"),
             publicRoute(HttpMethod.GET, "/board/BBSMSTR_AUTH_TEST/1"),
@@ -127,7 +124,11 @@ class SecurityConfigAuthorizationTest {
             authenticated(HttpMethod.GET, "/authorization-matrix/unmapped"));
 
     @Autowired
-    private MockMvc mockMvc;
+    private ServletContext servletContext;
+
+    @Autowired
+    @Qualifier("springSecurityFilterChain")
+    private Filter springSecurityFilterChain;
 
     @Autowired
     private EgovJwtTokenUtil jwtTokenUtil;
@@ -141,25 +142,37 @@ class SecurityConfigAuthorizationTest {
     @MethodSource("authorizationMatrix")
     void appliesProductionAuthorizationRules(HttpMethod method, String path, Caller caller, Outcome expected)
             throws Exception {
-        MockHttpServletRequestBuilder request = request(method, path);
+        assertAccess(method, path, caller, expected);
+    }
+
+    // 익명 리다이렉트와 문서·UI 본문의 접근은 SwaggerAccessSecurityTest에서 검증한다.
+    @ParameterizedTest
+    @ValueSource(strings = {"/swagger-ui.html", "/swagger-resources", "/swagger-resources/configuration/ui",
+            "/webjars/swagger-ui/index.html"})
+    void onlyAdminsCanAccessSwaggerResources(String path) throws Exception {
+        assertAccess(HttpMethod.GET, path, Caller.USER, Outcome.FORBIDDEN);
+        assertAccess(HttpMethod.GET, path, Caller.ADMIN, Outcome.PASSED);
+    }
+
+    private void assertAccess(HttpMethod method, String path, Caller caller, Outcome expected) throws Exception {
+        MockHttpServletRequest request = request(method, path).buildRequest(servletContext);
         if (caller != Caller.ANONYMOUS) {
             LoginVO loginVO = new LoginVO();
             loginVO.setId("authorization-matrix");
             loginVO.setUniqId("AUTHORIZATION_MATRIX");
             loginVO.setGroupNm(caller.groupNm);
-            request.header("Authorization", "Bearer " + jwtTokenUtil.generateToken(loginVO));
+            request.addHeader("Authorization", "Bearer " + jwtTokenUtil.generateToken(loginVO));
         }
 
-        ResultActions result = mockMvc.perform(request);
-        switch (expected) {
-            // EntryPoint의 HTTP 상태는 401, 본문 AUTH_ERROR 코드는 403이다. 여기서는 HTTP만 검증한다.
-            case UNAUTHORIZED -> result.andExpect(status().isUnauthorized());
-            case FORBIDDEN -> result.andExpect(status().isForbidden());
-            case PASSED -> result.andExpect(response -> {
-                int httpStatus = response.getResponse().getStatus();
-                assertNotEquals(401, httpStatus, "보안 필터가 인증된/공개 요청을 거절했다");
-                assertNotEquals(403, httpStatus, "보안 필터가 허용된 역할/공개 요청을 거절했다");
-            });
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        MockFilterChain downstream = new MockFilterChain();
+        springSecurityFilterChain.doFilter(request, response, downstream);
+
+        if (expected == Outcome.PASSED) {
+            assertNotNull(downstream.getRequest(), "허용된 요청이 다음 필터에 전달되지 않았다");
+        } else {
+            assertNull(downstream.getRequest(), "차단된 요청이 다음 필터에 전달되었다");
+            assertEquals(expected == Outcome.UNAUTHORIZED ? 401 : 403, response.getStatus());
         }
     }
 
