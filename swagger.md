@@ -6,45 +6,43 @@ Swagger는 REST API를 문서화하고 테스트할 수 있는 도구입니다. 
 
 ## 1. Swagger UI 접속
 
+Swagger 는 **관리자(`ROLE_ADMIN`)로 로그인한 경우에만** 제공됩니다. API 목록이 외부에 노출되지 않도록 하기 위한 조치입니다.
+
 ### 기본 접속 정보
 - **Swagger 3.x**: `http://localhost:8080/swagger-ui/index.html`
 - **기본 포트**: 8080 (application.properties에서 변경 가능)
 
-### 접속 확인
-1. Spring Boot 애플리케이션이 정상적으로 구동되었는지 확인
-2. 브라우저에서 Swagger UI URL로 접속
-3. API 엔드포인트 목록이 표시되는지 확인
+### 접속 절차
+1. Spring Boot 애플리케이션과 React 앱(`http://localhost:3000`)을 구동
+2. React 앱에서 관리자 계정(`admin` / `Admin@1234`)으로 로그인
+3. **같은 브라우저**에서 Swagger UI URL로 접속
+4. API 엔드포인트 목록이 표시되는지 확인
+
+### 로그인하지 않은 경우
+- 프론트엔드 로그인 화면으로 이동합니다. 이동할 주소는 `application.properties` 의 `Globals.Swagger.LoginUrl` 로 지정합니다(기본값 `http://localhost:3000/login`).
+- 로그인 후 Swagger 로 자동 복귀하지 않으므로 Swagger UI URL을 다시 엽니다.
+- 일반 사용자 계정으로 로그인한 상태에서는 `403 Forbidden` 이 반환됩니다.
 
 ## 2. API 인증 설정
 
 ### 인증 방식
-- **GET 요청**: JWT 토큰 인증 없이 사용 가능
-- **POST/PUT/DELETE 요청**: JWT 토큰을 통한 인증 필요
+- 로그인하면 서버가 JWT 토큰을 `ACCESS_TOKEN` 쿠키(httpOnly)로 내려줍니다.
+- 같은 브라우저에서 연 Swagger UI 는 이 쿠키를 함께 전송하므로, 별도의 **[Authorize]** 절차 없이 보호된 API 를 호출할 수 있습니다.
+- Swagger 는 로그인 전에는 열리지 않으므로 Swagger 에서 `/auth/login-jwt` 로 직접 로그인할 수 없습니다.
+- `/auth/login-jwt` 는 토큰을 응답 본문에 싣지 않고 쿠키로만 내려줍니다. 응답에서 토큰을 복사해 **[Authorize]** 에 넣는 방식은 사용할 수 없습니다.
 
-### JWT 토큰 획득 과정
+### Swagger 에서 로그인 API 를 실행하는 경우
+관리자로 Swagger 에 들어온 뒤에는 `/auth/login-jwt` 를 **[Try it out]** 으로 실행할 수 있습니다. `password` 에는 평문이 아닌 1차 해싱된 값을 넣습니다(프론트엔드 프로젝트의 `src/utils/passwordHash.js` 참고).
+- 실행하면 브라우저의 `ACCESS_TOKEN` 쿠키가 **그 계정의 것으로 교체**됩니다. 이후 Swagger 에서 호출하는 API 는 그 계정의 권한으로 나갑니다.
+- 일반 사용자 계정으로 실행한 뒤 Swagger 화면을 새로고침하면 `403 Forbidden` 이 됩니다. 다시 열려면 React 앱에서 관리자로 로그인합니다.
 
-#### 단계 1: 로그인 API 호출
-1. Swagger UI에서 `/auth/login-jwt` 엔드포인트 찾기
-2. **[Try it out]** 버튼 클릭
-3. 다음 정보 입력:
-   - **아이디**: `admin`
-   - **비밀번호**: `1`
-4. **[Execute]** 버튼 클릭
+### [Authorize] 버튼
+- 서버는 쿠키의 토큰을 먼저 확인하고, 쿠키가 없을 때만 `Authorization` 헤더를 확인합니다.
+- Swagger 화면이 열려 있다면 관리자 쿠키가 있는 상태이므로, **[Authorize]** 에 다른 토큰을 넣어도 쿠키가 우선합니다. 다른 사용자의 토큰으로 호출하려면 쿠키가 없는 외부 도구를 사용합니다.
 
-#### 단계 2: 토큰 복사
-1. **Response body** 섹션에서 응답 확인
-2. `"jToken": "토큰값"` 형태로 반환된 토큰값 복사
-   ```json
-   {
-     "jToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
-   }
-   ```
-
-#### 단계 3: 토큰 설정
-1. Swagger UI 상단의 **[Authorize]** 버튼 클릭
-2. **Value** 필드에 복사한 토큰값 입력
-3. **[Authorize]** 버튼 클릭
-4. 인증 완료 확인
+### 외부 도구(Postman, curl 등)에서 호출하는 경우
+1. 브라우저 개발자 도구 → Application → Cookies 에서 `ACCESS_TOKEN` 값을 복사
+2. 요청의 `Authorization` 헤더에 복사한 값을 첨부
 
 ## 3. API 테스트 방법
 
@@ -56,7 +54,7 @@ Swagger는 REST API를 문서화하고 테스트할 수 있는 도구입니다. 
 5. 응답 결과 확인
 
 ### POST/PUT/DELETE 요청 테스트
-1. JWT 토큰 인증이 완료되었는지 확인
+1. 관리자로 로그인한 브라우저인지 확인
 2. 원하는 엔드포인트 선택
 3. **[Try it out]** 버튼 클릭
 4. Request body에 필요한 JSON 데이터 입력
@@ -117,15 +115,18 @@ Body:
 **문제**: `401 Unauthorized` 또는 "인가된 사용자가 아닙니다."
 
 **해결방법**:
-- [ ] JWT 토큰이 올바르게 설정되었는지 확인
+- [ ] React 앱에서 로그인한 상태인지 확인
 - [ ] 토큰이 만료되지 않았는지 확인  
-- [ ] 필요시 다시 로그인하여 새로운 토큰 획득
+- [ ] 필요시 React 앱에서 다시 로그인
 
 ### 접속 불가 시
 
 **문제**: Swagger UI 페이지에 접속할 수 없음
 
 **해결방법**:
+- [ ] 로그인 화면으로 이동한다면 React 앱에서 관리자 계정으로 로그인했는지 확인
+- [ ] `403 Forbidden` 이 나온다면 일반 사용자 계정이 아닌지 확인
+- [ ] React 앱에서 로그인한 브라우저와 같은 브라우저인지 확인
 - [ ] Spring Boot 애플리케이션이 정상 구동되었는지 확인
 - [ ] 포트 번호가 올바른지 확인 (기본값: 8080)
 - [ ] 방화벽 설정 확인
@@ -175,14 +176,10 @@ java -jar <jar파일명> --spring.profiles.active=<profile명>
 ## 요약 체크리스트
 
 ### 초기 설정
-- [ ] Spring Boot 애플리케이션 구동
-- [ ] Swagger UI 접속 확인 (`http://localhost:8080/swagger-ui/index.html`)
+- [ ] Spring Boot 애플리케이션과 React 앱 구동
+- [ ] React 앱에서 관리자 계정으로 로그인 (`admin` / `Admin@1234`)
+- [ ] 같은 브라우저에서 Swagger UI 접속 확인 (`http://localhost:8080/swagger-ui/index.html`)
 - [ ] API 엔드포인트 목록 확인
-
-### JWT 인증 설정  
-- [ ] `/auth/login-jwt`로 로그인 (admin/1)
-- [ ] JWT 토큰 복사
-- [ ] Swagger에서 [Authorize] 버튼으로 토큰 설정
 
 ### API 테스트
 - [ ] GET 요청 테스트 (인증 불필요)
