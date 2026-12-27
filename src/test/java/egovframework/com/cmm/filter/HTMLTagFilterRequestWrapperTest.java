@@ -14,6 +14,8 @@ import java.util.EnumSet;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.boot.web.embedded.tomcat.TomcatServletWebServerFactory;
 import org.springframework.boot.web.server.WebServer;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -52,14 +54,15 @@ class HTMLTagFilterRequestWrapperTest {
         assertThat(request.getParameterValues("value")).containsExactly("A&B", "<second>", "");
     }
 
-    @Test
-    void callerCannotChangeSubsequentReadsThroughReturnedArray() {
+    @ParameterizedTest
+    @CsvSource({"A&B, A&amp;B", "plain, plain"})
+    void callerCannotChangeSubsequentReadsThroughReturnedArray(String raw, String expected) {
         MockHttpServletRequest request = new MockHttpServletRequest();
-        request.addParameter("value", "A&B");
+        request.addParameter("value", raw);
         HTMLTagFilterRequestWrapper wrapper = new HTMLTagFilterRequestWrapper(request);
         wrapper.getParameterValues("value")[0] = "changed";
-        assertThat(wrapper.getParameter("value")).isEqualTo("A&amp;B");
-        assertThat(wrapper.getParameterValues("value")).containsExactly("A&amp;B");
+        assertThat(wrapper.getParameter("value")).isEqualTo(expected);
+        assertThat(wrapper.getParameterValues("value")).containsExactly(expected);
     }
 
     @Test
@@ -76,14 +79,12 @@ class HTMLTagFilterRequestWrapperTest {
     }
 
     @Test
-    void parameterMapStillDelegatesToTheUnderlyingRequest() {
+    void parameterMapRetainsRawValuesAfterArrayReads() {
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.addParameter("value", "A&B", "<second>");
         HTMLTagFilterRequestWrapper wrapper = new HTMLTagFilterRequestWrapper(request);
-        wrapper.getParameterValues("value");
-        assertThat(wrapper.getParameterMap().get("value"))
-                .isSameAs(request.getParameterMap().get("value"))
-                .containsExactly("A&B", "<second>");
+        assertThat(wrapper.getParameterValues("value")).containsExactly("A&amp;B", "&lt;second&gt;");
+        assertThat(wrapper.getParameterMap().get("value")).containsExactly("A&B", "<second>");
     }
 
     @Test

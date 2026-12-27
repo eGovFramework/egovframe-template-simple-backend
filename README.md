@@ -150,7 +150,6 @@ mvn spring-boot:run
   - 관리(`/admin/**`, `/members/**`) 및 회원(`/mypage/**`)·게시판 관리(`/inform/**`) 경로는 GET 포함 전체 메서드에 대해 JWT 토큰 인증이 필요합니다.
   - 그 외 POST/PUT/DELETE 변경계 요청도 기본적으로 JWT 토큰 인증이 필요합니다.
   - 상세 규칙은 `SecurityConfig.java` 의 `filterChain()` 정의를 참고합니다.
-  - `HTMLTagFilter`가 래핑한 요청의 `getParameter()`와 `getParameterValues()`는 모두 `<`, `>`, `&`, `"`, `'`를 각각 `&lt;`, `&gt;`, `&amp;`, `&quot;`, `&apos;`로 변환합니다. 반복 파라미터의 순서를 유지하며, 여러 번 읽거나 반환 배열을 수정해도 원본 요청 값은 바뀌지 않습니다. 이미 엔티티 형태인 입력도 동일하게 처리됩니다(예: `&lt;` → `&amp;lt;`).
   - 인증 미통과는 401, 인증은 되었으나 권한이 부족한 경우(예: `ROLE_USER` 가 `/admin/**` 접근)에는 403 응답이 반환됩니다.
 
 #### JWT 토큰 인증 방법
@@ -185,6 +184,12 @@ mvn spring-boot:run
 기존 직접 View와 연결하던 방식에서 API 형식으로 변환하여 다양한 프론트엔드 프레임워크에서 활용할 수 있도록 예제를 제공합니다.
 
 ※ API 컨트롤러는 파일명이 `~ApiController.java` 형식으로 되어 있어 쉽게 식별할 수 있습니다.
+
+#### 요청 파라미터 처리
+
+`HTMLTagFilter`를 거친 요청에서 `getParameter()`와 `getParameterValues()`는 `<`, `>`, `&`, `"`, `'`를 각각 `&lt;`, `&gt;`, `&amp;`, `&quot;`, `&apos;`로 변환합니다. 이미 엔티티 형태인 입력도 원문으로 취급합니다(예: `&lt;` → `&amp;lt;`).
+
+같은 이름의 값은 입력 순서를 유지합니다. 반환 배열을 수정해도 다음 조회 결과와 원본 요청은 바뀌지 않습니다. `getParameterMap()`은 변환하지 않은 원본 값을 제공합니다.
 
 ---
 

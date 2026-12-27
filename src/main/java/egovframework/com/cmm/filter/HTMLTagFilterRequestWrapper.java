@@ -31,9 +31,9 @@ public class HTMLTagFilterRequestWrapper extends HttpServletRequestWrapper {
 			return null;
 		}
 
-		String[] escapedValues = values.clone();
-		for (int i = 0; i < escapedValues.length; i++) {
-			escapedValues[i] = escapeHtml(escapedValues[i]);
+		String[] escapedValues = new String[values.length];
+		for (int i = 0; i < values.length; i++) {
+			escapedValues[i] = escapeHtml(values[i]);
 		}
 		return escapedValues;
 	}
@@ -43,37 +43,32 @@ public class HTMLTagFilterRequestWrapper extends HttpServletRequestWrapper {
 		return escapeHtml(super.getParameter(parameter));
 	}
 
-	private String escapeHtml(String value) {
+	private static String escapeHtml(String value) {
 		if (value == null) {
 			return null;
 		}
 
-		StringBuffer strBuff = new StringBuffer();
-
+		StringBuffer escaped = null;
+		int start = 0;
 		for (int i = 0; i < value.length(); i++) {
-			char c = value.charAt(i);
-			switch (c) {
-			case '<':
-				strBuff.append("&lt;");
-				break;
-			case '>':
-				strBuff.append("&gt;");
-				break;
-			case '&':
-				strBuff.append("&amp;");
-				break;
-			case '"':
-				strBuff.append("&quot;");
-				break;
-			case '\'':
-				strBuff.append("&apos;");
-				break;	
-			default:
-				strBuff.append(c);
-				break;
+			String entity = switch (value.charAt(i)) {
+				case '<' -> "&lt;";
+				case '>' -> "&gt;";
+				case '&' -> "&amp;";
+				case '"' -> "&quot;";
+				case '\'' -> "&apos;";
+				default -> null;
+			};
+			if (entity == null) {
+				continue;
 			}
+			if (escaped == null) {
+				escaped = new StringBuffer(value.length());
+			}
+			escaped.append(value, start, i).append(entity);
+			start = i + 1;
 		}
-		return strBuff.toString();
+		return escaped == null ? value : escaped.append(value, start, value.length()).toString();
 	}
 
 }
