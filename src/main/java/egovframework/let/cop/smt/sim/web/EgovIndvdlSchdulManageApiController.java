@@ -15,14 +15,17 @@ import java.util.Map;
 import jakarta.servlet.http.HttpServletRequest;
 
 import org.egovframe.rte.fdl.crypto.EgovCryptoService;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.multipart.MultipartHttpServletRequest;
@@ -60,6 +63,7 @@ import lombok.RequiredArgsConstructor;
  *  2009.04.10  장동한          최초 생성
  *  2011.05.31  JJY           경량환경 커스터마이징버전 생성
  *  2026.08.27  content_j     /schedule/wee (EgovIndvdlSchdulManageWeekList) 파라미터 없이 호출 시 NPE 발생하던 버그 수정
+ *  2026.10.27               일정 조회 숫자 형식 검증 및 ResultVO 400 응답 추가
  * </pre>
  * @author 조재영
  * @version 1.0
@@ -94,6 +98,7 @@ public class EgovIndvdlSchdulManageApiController {
 	)
 	@ApiResponses(value = {
 			@ApiResponse(responseCode = "200", description = "조회 성공"),
+			@ApiResponse(responseCode = "400", description = "year/month/date 숫자 형식 오류"),
 			@ApiResponse(responseCode = "403", description = "인가된 사용자가 아님")
 	})
     @GetMapping(value = "/schedule/month")
@@ -109,27 +114,18 @@ public class EgovIndvdlSchdulManageApiController {
 		resultMap.put("searchCondition",
 			searchVO.getSearchCondition() != null ? searchVO.getSearchCondition() : "");
 
-		Calendar cal = Calendar.getInstance();
+		String year = searchVO.getYear();
+		parseDateParameter(year);
+		Integer month = parseDateParameter(searchVO.getMonth());
+		parseDateParameter(searchVO.getDate());
 
-		String sYear = searchVO.getYear();
-		String sMonth = searchVO.getMonth();
-
-		int iYear = cal.get(Calendar.YEAR);
-		int iMonth = cal.get(Calendar.MONTH);
-
-		//검색 설정
-		String sSearchDate = "";
-		if (sYear == null || sMonth == null) {
-			sSearchDate += Integer.toString(iYear);
-			sSearchDate += Integer.toString(iMonth + 1).length() == 1 ? "0" + Integer.toString(iMonth + 1)
-				: Integer.toString(iMonth + 1);
-		} else {
-			iYear = Integer.parseInt(sYear);
-			iMonth = Integer.parseInt(sMonth);
-			sSearchDate += sYear;
-			sSearchDate += Integer.toString(iMonth + 1).length() == 1 ? "0" + Integer.toString(iMonth + 1)
-				: Integer.toString(iMonth + 1);
+		// 월별 조회는 연도와 월만 필요하며, 입력한 연도의 앞자리 0은 유지한다.
+		if (year == null || month == null) {
+			Calendar today = Calendar.getInstance();
+			year = Integer.toString(today.get(Calendar.YEAR));
+			month = today.get(Calendar.MONTH);
 		}
+		String sSearchDate = year + DateTypeIntForString(month + 1);
 
 		//공통코드 일정종류
 		ComDefaultCodeVO voComCode = new ComDefaultCodeVO();
@@ -408,12 +404,13 @@ public class EgovIndvdlSchdulManageApiController {
 	)
 	@ApiResponses(value = {
 			@ApiResponse(responseCode = "200", description = "조회 성공"),
+			@ApiResponse(responseCode = "400", description = "year/month/date 숫자 형식 오류"),
 			@ApiResponse(responseCode = "403", description = "인가된 사용자가 아님")
 	})
     @GetMapping(value = "/schedule/daily")
     public ResultVO EgovIndvdlSchdulManageDailyList(
     		@ModelAttribute ScheduleSearchVO searchVO) throws Exception {
-    	
+		QueryDate date = resolveQueryDate(searchVO);
 		Map<String, Object> resultMap = new HashMap<String, Object>();
 
 		//일정구분 검색 유지
@@ -427,41 +424,18 @@ public class EgovIndvdlSchdulManageApiController {
 		voComCode.setCodeId("COM030");
 		resultMap.put("schdulSe", cmmUseService.selectCmmCodeDetail(voComCode));
 
-		/* *****************************************************************
-		// 캘런더 설정 로직
-		****************************************************************** */
-		Calendar calNow = Calendar.getInstance();
-
-		String strYear = searchVO.getYear();
-		String strMonth = searchVO.getMonth();
-		String strDay = searchVO.getDate();
-		String strSearchDay = "";
-		int iNowYear = calNow.get(Calendar.YEAR);
-		int iNowMonth = calNow.get(Calendar.MONTH);
-		int iNowDay = calNow.get(Calendar.DATE);
-
-		if (strYear != null && strMonth != null && strDay != null) {
-			iNowYear = Integer.parseInt(strYear);
-			iNowMonth = Integer.parseInt(strMonth);
-			iNowDay = Integer.parseInt(strDay);
-		}
-
-		strSearchDay = Integer.toString(iNowYear);
-		strSearchDay += DateTypeIntForString(iNowMonth + 1);
-		strSearchDay += DateTypeIntForString(iNowDay);
-
 		Map<String, Object> paramMap = new HashMap<>();
 		paramMap.put("searchMode", "DAILY");
-		paramMap.put("searchDay", strSearchDay);
+		paramMap.put("searchDay", formatQueryDate(date));
 
 		// 일정 구분 필터링 추가
 		if (searchVO.getSchdulSe() != null && !searchVO.getSchdulSe().isEmpty()) {
 			paramMap.put("schdulSe", searchVO.getSchdulSe());
 		}
 
-		resultMap.put("year", iNowYear);
-		resultMap.put("month", iNowMonth);
-		resultMap.put("day", iNowDay);
+		resultMap.put("year", date.year());
+		resultMap.put("month", date.month());
+		resultMap.put("day", date.day());
 
 		resultMap.put("resultList", egovIndvdlSchdulManageService.selectIndvdlSchdulManageRetrieve(paramMap));
 
@@ -481,12 +455,14 @@ public class EgovIndvdlSchdulManageApiController {
 	)
 	@ApiResponses(value = {
 			@ApiResponse(responseCode = "200", description = "조회 성공"),
+			@ApiResponse(responseCode = "400", description = "year/month/date 숫자 형식 오류"),
 			@ApiResponse(responseCode = "403", description = "인가된 사용자가 아님")
 	})
     @GetMapping(value = "/schedule/week")
 	public ResultVO EgovIndvdlSchdulManageWeekList(
 			@ModelAttribute ScheduleSearchVO searchVO)
 		throws Exception {
+		QueryDate date = resolveQueryDate(searchVO);
 		Map<String, Object> resultMap = new HashMap<String, Object>();
 
 		//일정구분 검색 유지
@@ -500,42 +476,12 @@ public class EgovIndvdlSchdulManageApiController {
 		voComCode.setCodeId("COM030");
 		resultMap.put("schdulSe", cmmUseService.selectCmmCodeDetail(voComCode));
 
-		/* *****************************************************************
-		// 캘런더 설정 로직
-		****************************************************************** */
-		Calendar calNow = Calendar.getInstance();
-
-		String strYear = searchVO.getYear();
-		String strMonth = searchVO.getMonth();
-		String strDate = searchVO.getDate();
-
-		int iNowYear = calNow.get(Calendar.YEAR);
-		int iNowMonth = calNow.get(Calendar.MONTH);
-		int iNowDate = calNow.get(Calendar.DATE);
-
-		if (strYear != null && strMonth != null && strDate != null) {
-			iNowYear = Integer.parseInt(strYear);
-			iNowMonth = Integer.parseInt(strMonth);
-			iNowDate = Integer.parseInt(strDate);
-		}
-
-		//프론트에서 넘어온 값은 1월을 0으로 간주하므로 1달 더해 줌
-		int realMonth = iNowMonth + 1;
-		strYear = String.valueOf(iNowYear);
-		strMonth = String.valueOf(realMonth);
-		strDate = String.valueOf(iNowDate);
-
-		//자릿수 보정
-		strMonth = (strMonth.length() == 1) ? "0" + strMonth : strMonth;
-		strDate = (strDate.length() == 1) ? "0" + strDate : strDate;
-
-		//시작일자
-		String schdulBgnde = strYear + strMonth + strDate;
+		String schdulBgnde = formatQueryDate(date);
 
 		SimpleDateFormat dateFormat = new SimpleDateFormat("yyyyMMdd");
 		Calendar calNext = Calendar.getInstance();
 
-		calNext.set(iNowYear, iNowMonth, iNowDate);
+		calNext.set(date.year(), date.month(), date.day());
 
 		calNext.add(Calendar.DATE, 6);
 		
@@ -556,6 +502,59 @@ public class EgovIndvdlSchdulManageApiController {
 		resultMap.put("resultList", egovIndvdlSchdulManageService.selectIndvdlSchdulManageRetrieve(paramMap));
 
 		return resultVoHelper.buildFromMap(resultMap, ResponseCode.SUCCESS);
+	}
+
+	private record QueryDate(int year, int month, int day) {
+	}
+
+	private String formatQueryDate(QueryDate date) {
+		return date.year() + DateTypeIntForString(date.month() + 1) + DateTypeIntForString(date.day());
+	}
+
+	// 일간·주간 조회는 전달된 값을 모두 검증한 뒤, 하나라도 생략됐다면 오늘을 사용한다.
+	private static QueryDate resolveQueryDate(ScheduleSearchVO searchVO) {
+		Integer year = parseDateParameter(searchVO.getYear());
+		Integer month = parseDateParameter(searchVO.getMonth());
+		Integer day = parseDateParameter(searchVO.getDate());
+		if (year == null || month == null || day == null) {
+			Calendar today = Calendar.getInstance();
+			return new QueryDate(today.get(Calendar.YEAR), today.get(Calendar.MONTH), today.get(Calendar.DATE));
+		}
+		return new QueryDate(year, month, day);
+	}
+
+	private static final class InvalidScheduleDateException extends RuntimeException {
+		private static final long serialVersionUID = 1L;
+	}
+
+	@ExceptionHandler(InvalidScheduleDateException.class)
+	@ResponseStatus(HttpStatus.BAD_REQUEST)
+	public ResultVO handleInvalidScheduleDate() {
+		ResultVO result = new ResultVO();
+		result.setResultCode(HttpStatus.BAD_REQUEST.value());
+		result.setResultMessage(ResponseCode.INPUT_CHECK_ERROR.getMessage());
+		return result;
+	}
+
+	// 일정 입력 변환만 400으로 분류한다. 서비스 내부의 숫자 변환 실패는 서버 오류다.
+	private static Integer parseDateParameter(String value) {
+		if (value == null) {
+			return null;
+		}
+		if (value.isEmpty()) {
+			throw new InvalidScheduleDateException();
+		}
+		for (int i = 0; i < value.length(); i++) {
+			char digit = value.charAt(i);
+			if (digit < '0' || digit > '9') {
+				throw new InvalidScheduleDateException();
+			}
+		}
+		try {
+			return Integer.parseInt(value);
+		} catch (NumberFormatException overflow) {
+			throw new InvalidScheduleDateException();
+		}
 	}
 
 	/**
