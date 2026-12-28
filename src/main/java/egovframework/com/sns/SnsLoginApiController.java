@@ -195,7 +195,7 @@ public class SnsLoginApiController {
 	    apiURL = "https://kauth.kakao.com/oauth/token?grant_type=authorization_code&";
 	    apiURL += "client_id=" + clientId;
 	    apiURL += "&redirect_uri=" + redirectURI;
-	    apiURL += "&code=" + code;
+	    apiURL += "&code=" + URLEncoder.encode(code == null ? "" : code, StandardCharsets.UTF_8);
         requestHeaders.put("Authorization", null);
         requestHeaders.put("Content-type", "application/x-www-form-urlencoded;charset=utf-8");
         requestHeaders.put("X-Http-Method-Override", "GET");
@@ -312,8 +312,8 @@ public class SnsLoginApiController {
 	    apiURL += "client_id=" + clientId;
 	    apiURL += "&client_secret=" + clientSecret;
 	    apiURL += "&redirect_uri=" + redirectURI;
-	    apiURL += "&code=" + code;
-	    apiURL += "&state=" + state;
+	    apiURL += "&code=" + URLEncoder.encode(code == null ? "" : code, StandardCharsets.UTF_8);
+	    apiURL += "&state=" + URLEncoder.encode(state, StandardCharsets.UTF_8);
         requestHeaders.put("Authorization", null);
         requestHeaders.put("X-Http-Method-Override", "GET");
 	    responseBody = SnsUtils.getOpenApi(apiURL,requestHeaders);

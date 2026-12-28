@@ -25,7 +25,7 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import org.springframework.web.filter.CharacterEncodingFilter;
 import org.springframework.web.multipart.support.MultipartFilter;
 
-import egovframework.com.cmm.filter.HTMLTagFilter;
+import egovframework.com.cmm.filter.ParameterValuesFilter;
 import egovframework.com.jwt.EgovJwtTokenUtil;
 import egovframework.com.jwt.JwtAuthenticationEntryPoint;
 import egovframework.com.jwt.JwtAuthenticationFilter;
@@ -127,8 +127,8 @@ public class SecurityConfig {
     }
 
     @Bean
-    HTMLTagFilter htmlTagFilter() {
-        return new HTMLTagFilter();
+    ParameterValuesFilter parameterValuesFilter() {
+        return new ParameterValuesFilter();
     }
 
     // 멀티파트 필터 빈
