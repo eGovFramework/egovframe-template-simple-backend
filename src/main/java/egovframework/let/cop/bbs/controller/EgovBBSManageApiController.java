@@ -310,7 +310,6 @@ public class EgovBBSManageApiController {
 		boardVO.setLastUpdusrId(user.getUniqId());
 		boardVO.setNtcrNm(user.getName()); // jwt토큰값으로 추가. dummy 오류 수정 (익명이 아닌 경우 validator 처리를 위해 dummy로 지정됨) 
 		boardVO.setPassword(EgovFileScrty.encryptPassword("", user.getUniqId())); // dummy 오류 수정 (익명이 아닌 경우 validator 처리를 위해 dummy로 지정됨)
-		// XSS 방지: HTMLTagFilter 가 모든 폼 입력 파라미터(<, >, &, ", ')를 자동 escape
 
 		bbsMngService.updateBoardArticle(boardVO);
 
@@ -368,7 +367,6 @@ public class EgovBBSManageApiController {
 		boardVO.setBbsId(boardVO.getBbsId());
 		boardVO.setNtcrNm(user.getName()); //jwt토큰값으로 추가. dummy 오류 수정 (익명이 아닌 경우 validator 처리를 위해 dummy로 지정됨)
 		boardVO.setPassword(EgovFileScrty.encryptPassword("", user.getUniqId())); // dummy 오류 수정 (익명이 아닌 경우 validator 처리를 위해 dummy로 지정됨)
-		// XSS 방지: HTMLTagFilter 가 모든 폼 입력 파라미터(<, >, &, ", ')를 자동 escape
 
 		bbsMngService.insertBoardArticle(boardVO);
 
@@ -435,7 +433,6 @@ public class EgovBBSManageApiController {
 
 		boardVO.setNtcrNm(user.getName()); //jwt토큰값으로 추가. dummy 오류 수정 (익명이 아닌 경우 validator 처리를 위해 dummy로 지정됨)
 		boardVO.setPassword(EgovFileScrty.encryptPassword("", user.getUniqId())); // dummy 오류 수정 (익명이 아닌 경우 validator 처리를 위해 dummy로 지정됨)
-		// XSS 방지: HTMLTagFilter 가 모든 폼 입력 파라미터(<, >, &, ", ')를 자동 escape
 
 		bbsMngService.insertBoardArticle(boardVO);
 
@@ -522,12 +519,6 @@ public class EgovBBSManageApiController {
 		return IntermediateResultVO.success(null);
 	}
 
-	/**
-	 * XSS 방지 처리.
-	 *
-	 * @param data
-	 * @return
-	 */
 	/**
 	 * SecurityContext에서 인증된 사용자 정보를 LoginVO로 반환한다.
 	 * JwtAuthenticationFilter가 이미 SecurityContext에 LoginVO를 설정하므로

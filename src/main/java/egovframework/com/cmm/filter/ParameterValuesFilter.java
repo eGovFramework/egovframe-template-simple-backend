@@ -17,33 +17,27 @@ package egovframework.com.cmm.filter;
 
 import java.io.IOException;
 
-import jakarta.servlet.Filter;
 import jakarta.servlet.FilterChain;
-import jakarta.servlet.FilterConfig;
 import jakarta.servlet.ServletException;
-import jakarta.servlet.ServletRequest;
-import jakarta.servlet.ServletResponse;
+import jakarta.servlet.http.HttpFilter;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletRequestWrapper;
+import jakarta.servlet.http.HttpServletResponse;
 
-public class HTMLTagFilter implements Filter{
+/** 요청 원문은 그대로 전달하고, 호출자가 수정할 수 있는 다중 값 배열만 분리한다. */
+public class ParameterValuesFilter extends HttpFilter {
 
-	@SuppressWarnings("unused")
-	private FilterConfig config;
-
-	@Override
-	public void doFilter(ServletRequest request, ServletResponse response,
-			FilterChain chain) throws IOException, ServletException {
-
-		chain.doFilter(new HTMLTagFilterRequestWrapper((HttpServletRequest)request), response);
-	}
+	private static final long serialVersionUID = 1L;
 
 	@Override
-	public void init(FilterConfig config) throws ServletException {
-		this.config = config;
-	}
-
-	@Override
-	public void destroy() {
-
+	protected void doFilter(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
+			throws IOException, ServletException {
+		chain.doFilter(new HttpServletRequestWrapper(request) {
+			@Override
+			public String[] getParameterValues(String name) {
+				String[] values = super.getParameterValues(name);
+				return values == null ? null : values.clone();
+			}
+		}, response);
 	}
 }
