@@ -15,14 +15,17 @@ import java.util.Map;
 import jakarta.servlet.http.HttpServletRequest;
 
 import org.egovframe.rte.fdl.crypto.EgovCryptoService;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.multipart.MultipartHttpServletRequest;
@@ -520,23 +523,39 @@ public class EgovIndvdlSchdulManageApiController {
 		return new QueryDate(year, month, day);
 	}
 
-	// 생략과 빈 문자열을 구분하고, 부호 없는 ASCII 숫자만 허용한다.
+	private static final class InvalidScheduleDateException extends RuntimeException {
+		private static final long serialVersionUID = 1L;
+	}
+
+	@ExceptionHandler(InvalidScheduleDateException.class)
+	@ResponseStatus(HttpStatus.BAD_REQUEST)
+	public ResultVO handleInvalidScheduleDate() {
+		ResultVO result = new ResultVO();
+		result.setResultCode(HttpStatus.BAD_REQUEST.value());
+		result.setResultMessage(ResponseCode.INPUT_CHECK_ERROR.getMessage());
+		return result;
+	}
+
+	// 일정 입력 변환만 400으로 분류한다. 서비스 내부의 숫자 변환 실패는 서버 오류다.
 	private static Integer parseDateParameter(String value) {
 		if (value == null) {
 			return null;
 		}
 		if (value.isEmpty()) {
-			throw new NumberFormatException("Invalid schedule date parameter");
+			throw new InvalidScheduleDateException();
 		}
 		for (int i = 0; i < value.length(); i++) {
 			char digit = value.charAt(i);
 			if (digit < '0' || digit > '9') {
-				throw new NumberFormatException("Invalid schedule date parameter");
+				throw new InvalidScheduleDateException();
 			}
 		}
-		return Integer.parseInt(value);
+		try {
+			return Integer.parseInt(value);
+		} catch (NumberFormatException overflow) {
+			throw new InvalidScheduleDateException();
+		}
 	}
-
 
 	/**
 	 * 시간을 LIST를 반환한다.

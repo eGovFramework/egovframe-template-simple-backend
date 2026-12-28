@@ -31,21 +31,9 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 		return super.handleExceptionInternal(exception, result, headers, status, request);
 	}
 
-	@ExceptionHandler(NumberFormatException.class)
-	public ResponseEntity<ResultVO> handleNumberFormatException(NumberFormatException exception) {
-		return errorResponse(HttpStatus.BAD_REQUEST, ResponseCode.INPUT_CHECK_ERROR.getMessage());
-	}
-
 	@ExceptionHandler(RuntimeException.class)
-	public ResponseEntity<ResultVO> handleRuntimeException(RuntimeException exception) {
+	public ResponseEntity<Object> handleRuntimeException(RuntimeException exception, WebRequest request) {
 		log.error("API 요청 처리 중 런타임 예외가 발생했습니다.", exception);
-		return errorResponse(HttpStatus.INTERNAL_SERVER_ERROR, "요청 처리 중 오류가 발생했습니다.");
-	}
-
-	private ResponseEntity<ResultVO> errorResponse(HttpStatus status, String message) {
-		ResultVO result = new ResultVO();
-		result.setResultCode(status.value());
-		result.setResultMessage(message);
-		return ResponseEntity.status(status).body(result);
+		return handleExceptionInternal(exception, null, HttpHeaders.EMPTY, HttpStatus.INTERNAL_SERVER_ERROR, request);
 	}
 }
