@@ -9,8 +9,11 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.util.FileSystemUtils;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.io.File;
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
@@ -244,6 +247,31 @@ class EgovFileMngUtilTest {
         assertEquals("4", result.get(0).getFileMg());
         assertArrayEquals(content, Files.readAllBytes(tempDir.resolve(result.get(0).getStreFileNm())));
         assertFileCount(tempDir, 1);
+    }
+
+    @DisplayName("저장 경로가 상대 경로이면 서블릿 컨테이너의 임시 폴더가 아닌 실행 위치를 기준으로 저장한다.")
+    @Test
+    void savesToRelativePathFromWorkingDirectory(@TempDir Path containerDir) throws Exception {
+        Path storePath = Files.createTempDirectory(Path.of("target"), "upload-");
+        try {
+            when(propertyService.getString("Globals.fileStorePath")).thenReturn("./" + storePath);
+            byte[] content = {1, 2, 3};
+            // 실제 서블릿 컨테이너는 상대 경로를 자신의 임시 폴더 기준으로 해석한다.
+            MultipartFile file = new MockMultipartFile("file", "photo.png", "image/png", content) {
+                @Override
+                public void transferTo(File dest) throws IOException {
+                    super.transferTo(dest.isAbsolute() ? dest : containerDir.resolve(dest.getPath()).toFile());
+                }
+            };
+
+            List<FileVO> result = egovFileMngUtil.parseFileInf(uploads(file), "KEY", 0, "ATCH0005", "");
+
+            assertEquals("./" + storePath, result.get(0).getFileStreCours());
+            assertArrayEquals(content, Files.readAllBytes(storePath.resolve(result.get(0).getStreFileNm())));
+            assertFileCount(storePath, 1);
+        } finally {
+            FileSystemUtils.deleteRecursively(storePath);
+        }
     }
 
     private void assertRejectedWithoutNewFiles(Path tempDir, MultipartFile... files) throws Exception {
