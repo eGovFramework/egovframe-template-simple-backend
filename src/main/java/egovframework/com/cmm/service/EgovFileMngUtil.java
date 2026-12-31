@@ -141,17 +141,10 @@ public class EgovFileMngUtil {
 	    String newName = KeyStr + EgovStringUtil.getTimeStamp() + fileKey;
 
 	    if (!"".equals(orginFileName)) {
-	    String osName = System.getProperty("os.name").toLowerCase();
-	    	
 		filePath = storePathString + File.separator + newName;
-		Path winFilePath = Paths.get(filePath).toAbsolutePath();
-		
-		if (osName.contains("win")) {
-			file.transferTo(new File(EgovWebUtil.filePathBlackList(winFilePath.toString())));
-		} else {
-			file.transferTo(new File(EgovWebUtil.filePathBlackList(filePath)));
-		}
-		
+		// 상대 경로를 그대로 넘기면 서블릿 컨테이너의 임시 폴더를 기준으로 해석한다.
+		Path savePath = Paths.get(filePath).toAbsolutePath();
+		file.transferTo(new File(EgovWebUtil.filePathBlackList(savePath.toString())));
 	    }
 	    fvo = new FileVO();
 	    fvo.setFileExtsn(fileExt);
