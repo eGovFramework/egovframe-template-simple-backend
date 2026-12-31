@@ -58,4 +58,21 @@ class IndvdlSchdulManageDaoUpdateTest {
 		assertEquals("수정한 장소", saved.getSchdulPlace());
 	}
 
+	@DisplayName("상세조회한 일시는 등록·수정 요청에 쓰는 14자리 형식으로 돌려준다.")
+	@Test
+	void selectIndvdlSchdulManageDetailReturnsFourteenDigitPeriod() throws Exception {
+		// given
+		String schdulId = "SCHDUL_TEST000000002";
+		IndvdlSchdulManageVO schdul = newSchdul(schdulId, "장소");
+		schdul.setSchdulEndde("20260901143000");
+		indvdlSchdulManageDao.insertIndvdlSchdulManage(schdul);
+
+		// when
+		IndvdlSchdulManageVO saved = indvdlSchdulManageDao.selectIndvdlSchdulManageDetail(newSchdul(schdulId, null));
+
+		// then
+		assertEquals("20260901090000", saved.getSchdulBgnde());
+		assertEquals("20260901143000", saved.getSchdulEndde());
+	}
+
 }
